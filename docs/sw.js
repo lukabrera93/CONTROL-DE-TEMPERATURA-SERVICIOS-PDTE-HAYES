@@ -87,7 +87,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "4d7124f793ad6eaff74a4d85ba387706"
   }, {
     "url": "index.html",
-    "revision": "337d337a8a9c1f067f88d2108fd11354"
+    "revision": "8e5da3b7a4b83daea174e6776a3ec0b2"
   }, {
     "url": "icon.svg",
     "revision": "e9882a86165b4046e747436c9eecdb99"
@@ -95,22 +95,28 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "apple-touch-icon.png",
     "revision": "03c2a4cd1253baab94682d816f7488b8"
   }, {
+    "url": "src/assets/images/login_cold_chain_1796508827136.jpg",
+    "revision": "cfa5c2948d2f88363a8feffb3046afaa"
+  }, {
     "url": "assets/workbox-window.prod.es5-Bd17z0YL.js",
     "revision": null
   }, {
     "url": "assets/purify.es-BQJV6A36.js",
     "revision": null
   }, {
-    "url": "assets/index.es-uAK9HDMQ.js",
+    "url": "assets/login_cold_chain_1796508827136-AdVqKOKq.jpg",
     "revision": null
   }, {
-    "url": "assets/index-p3aMb2yN.js",
+    "url": "assets/index.es-CwhYMq7K.js",
     "revision": null
   }, {
-    "url": "assets/index-DATZuAYa.css",
+    "url": "assets/index-WeUocypS.js",
     "revision": null
   }, {
-    "url": "assets/html2canvas-qQSQWMfa.js",
+    "url": "assets/index-DH1ovYf4.css",
+    "revision": null
+  }, {
+    "url": "assets/html2canvas-CkbtxhKp.js",
     "revision": null
   }, {
     "url": "manifest.webmanifest",

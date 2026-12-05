@@ -1,12 +1,18 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { User } from 'firebase/auth';
 import {
   Check,
+  Cloud,
+  CloudUpload,
   Download,
   FileCode2,
   Laptop,
+  Loader2,
   Lock,
   Pencil,
   Plus,
+  RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Terminal,
   Trash2,
@@ -14,9 +20,16 @@ import {
   X,
 } from 'lucide-react';
 import { DISTRICT_ORDER } from '../data/initialServices';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { AppDatabase, ServiceItem } from '../types/control';
 import { exportFullLocalHtmlApp } from '../utils/exporters';
+import {
+  CloudBackupEntry,
+  createCloudBackup,
+  deleteCloudBackup,
+  listCloudBackups,
+} from '../utils/firebaseSync';
 import {
   decryptDatabaseBackup,
   encryptDatabaseBackup,
@@ -26,6 +39,7 @@ export type ModalSection = 'windows' | 'backup' | 'services' | 'settings';
 
 interface DirectoryAndBackupModalProps {
   db: AppDatabase;
+  user: User | null;
   currentWeekKey: string;
   initialSection?: ModalSection;
   onClose: () => void;
@@ -42,6 +56,7 @@ interface DirectoryAndBackupModalProps {
 
 export const DirectoryAndBackupModal: React.FC<DirectoryAndBackupModalProps> = ({
   db,
+  user,
   currentWeekKey,
   initialSection = 'windows',
   onClose,
@@ -56,6 +71,7 @@ export const DirectoryAndBackupModal: React.FC<DirectoryAndBackupModalProps> = (
   const [regionTitle, setRegionTitle] = useState(db.regionTitle);
   const [coordinatorName, setCoordinatorName] = useState(db.coordinatorName);
   const { isInstallable, isInstalled, install } = usePWAInstall();
+  const isOnline = useOnlineStatus();
 
   // New service form
   const [newName, setNewName] = useState('');
@@ -78,6 +94,82 @@ export const DirectoryAndBackupModal: React.FC<DirectoryAndBackupModalProps> = (
   const [backupError, setBackupError] = useState<string | null>(null);
   const [isExportingHtml, setIsExportingHtml] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Firebase Cloud Backups state
+  const [cloudBackupLabel, setCloudBackupLabel] = useState(
+    `Respaldo ${currentWeekKey}`
+  );
+  const [cloudBackups, setCloudBackups] = useState<CloudBackupEntry[]>([]);
+  const [isLoadingCloudBackups, setIsLoadingCloudBackups] = useState(false);
+  const [isCreatingCloudBackup, setIsCreatingCloudBackup] = useState(false);
+  const [confirmRestoreId, setConfirmRestoreId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const fetchCloudBackups = useCallback(async () => {
+    if (!user) return;
+    setIsLoadingCloudBackups(true);
+    try {
+      const items = await listCloudBackups(user.uid);
+      setCloudBackups(items);
+    } catch {
+      setBackupError('No se pudo cargar el listado de copias en Firebase.');
+    } finally {
+      setIsLoadingCloudBackups(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (activeSection === 'backup' && user) {
+      void fetchCloudBackups();
+    }
+  }, [activeSection, user, fetchCloudBackups]);
+
+  const handleCreateCloudBackup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setBackupError(null);
+    setBackupMessage(null);
+    setIsCreatingCloudBackup(true);
+    try {
+      const { pendingOffline } = await createCloudBackup(
+        user.uid,
+        cloudBackupLabel.trim() || `Respaldo ${currentWeekKey}`,
+        db
+      );
+      setBackupMessage(
+        pendingOffline
+          ? 'Copia de respaldo guardada en caché local y en cola para subir a Firebase automáticamente al recuperar conexión.'
+          : 'Copia de respaldo guardada en Firebase correctamente.'
+      );
+      await fetchCloudBackups();
+    } catch {
+      setBackupError('No se pudo crear la copia de respaldo en Firebase.');
+    } finally {
+      setIsCreatingCloudBackup(false);
+    }
+  };
+
+  const handleRestoreCloudBackup = (entry: CloudBackupEntry) => {
+    setBackupError(null);
+    onRestoreDatabase(entry.snapshot);
+    setConfirmRestoreId(null);
+    setBackupMessage(
+      `Copia "${entry.label}" restaurada con éxito (${entry.serviceCount} servicios y ${entry.weekCount} semanas) y sincronizada.`
+    );
+  };
+
+  const handleDeleteCloudBackup = async (backupId: string) => {
+    if (!user) return;
+    setBackupError(null);
+    try {
+      await deleteCloudBackup(user.uid, backupId);
+      setConfirmDeleteId(null);
+      setCloudBackups((prev) => prev.filter((b) => b.id !== backupId));
+      setBackupMessage('Copia de respaldo eliminada.');
+    } catch {
+      setBackupError('No se pudo eliminar la copia de respaldo.');
+    }
+  };
 
   const handleSaveMeta = (e: React.FormEvent) => {
     e.preventDefault();
@@ -279,7 +371,7 @@ export const DirectoryAndBackupModal: React.FC<DirectoryAndBackupModalProps> = (
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Respaldo Cifrado
+            Respaldos Nube y Cifrado
           </button>
           <button
             type="button"
@@ -409,13 +501,189 @@ export const DirectoryAndBackupModal: React.FC<DirectoryAndBackupModalProps> = (
                 <div className="flex items-start gap-3">
                   <ShieldCheck className="mt-0.5 h-5 w-5 text-emerald-700 shrink-0" />
                   <div className="text-xs leading-relaxed text-slate-700">
-                    <strong>Almacenamiento 100% privado y offline:</strong> toda la
-                    información permanece exclusivamente en este dispositivo (IndexedDB +
-                    LocalStorage). Para resguardar tu historial en otra PC o en tu nube
-                    personal, genera un respaldo cifrado con contraseña.
+                    <strong>Sincronización automática + Offline 100%:</strong> tus cambios se
+                    guardan al instante en el dispositivo (IndexedDB) y se sincronizan
+                    automáticamente con tu cuenta en Firebase Firestore. También puedes crear
+                    puntos de restauración en la nube o descargar respaldos cifrados AES-256.
                   </div>
                 </div>
               </div>
+
+              {/* Firebase Cloud Backups */}
+              {user && (
+                <div className="rounded-xl border border-sky-200 bg-sky-50/40 p-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                        <Cloud className="h-4 w-4 text-sky-700" />
+                        <span>Copias de Respaldo y Restauración en Firebase</span>
+                      </h4>
+                      <p className="mt-0.5 text-xs text-slate-600">
+                        Guarda instantáneas completas de servicios, contactos, semanas y
+                        plantillas en tu cuenta ({user.email || 'Google'}).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void fetchCloudBackups()}
+                      disabled={isLoadingCloudBackups}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${
+                          isLoadingCloudBackups ? 'animate-spin' : ''
+                        }`}
+                      />
+                      <span>Actualizar</span>
+                    </button>
+                  </div>
+
+                  <form
+                    onSubmit={handleCreateCloudBackup}
+                    className="flex flex-col gap-2 sm:flex-row"
+                  >
+                    <input
+                      type="text"
+                      value={cloudBackupLabel}
+                      onChange={(e) => setCloudBackupLabel(e.target.value)}
+                      maxLength={120}
+                      placeholder="Nombre del respaldo (ej. Cierre semanal)"
+                      className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-sky-700 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isCreatingCloudBackup}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-700 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-800 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {isCreatingCloudBackup ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <CloudUpload className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {isCreatingCloudBackup
+                          ? 'Guardando...'
+                          : 'Crear Respaldo en la Nube'}
+                      </span>
+                    </button>
+                  </form>
+
+                  <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+                    {isLoadingCloudBackups && cloudBackups.length === 0 ? (
+                      <div className="px-4 py-4 text-center text-xs text-slate-500">
+                        Cargando copias de respaldo...
+                      </div>
+                    ) : cloudBackups.length === 0 ? (
+                      <div className="px-4 py-4 text-center text-xs text-slate-500">
+                        Aún no creaste copias de respaldo manuales en Firebase. Tus datos
+                        activos ya se sincronizan automáticamente.
+                      </div>
+                    ) : (
+                      cloudBackups.map((bkp) => {
+                        const dateFormatted = new Date(bkp.createdAtIso).toLocaleString(
+                          'es-PY',
+                          {
+                            dateStyle: 'short',
+                            timeStyle: 'short',
+                          }
+                        );
+                        return (
+                          <div
+                            key={bkp.id}
+                            className="flex flex-col gap-2 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-semibold text-slate-900">
+                                  {bkp.label}
+                                </span>
+                                {bkp.pendingSync && !isOnline && (
+                                  <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 border border-amber-200">
+                                    En cola offline
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-slate-500">
+                                {dateFormatted} · {bkp.serviceCount} servicios ·{' '}
+                                {bkp.weekCount} semanas
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                              {confirmRestoreId === bkp.id ? (
+                                <>
+                                  <span className="text-[11px] font-semibold text-amber-700">
+                                    ¿Restaurar esta copia?
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRestoreCloudBackup(bkp)}
+                                    className="rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                                  >
+                                    Confirmar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmRestoreId(null)}
+                                    className="rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50 cursor-pointer"
+                                  >
+                                    Cancelar
+                                  </button>
+                                </>
+                              ) : confirmDeleteId === bkp.id ? (
+                                <>
+                                  <span className="text-[11px] font-semibold text-rose-700">
+                                    ¿Eliminar?
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleDeleteCloudBackup(bkp.id)}
+                                    className="rounded bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 cursor-pointer"
+                                  >
+                                    Sí
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50 cursor-pointer"
+                                  >
+                                    No
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmDeleteId(null);
+                                      setConfirmRestoreId(bkp.id);
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-800 hover:bg-sky-100 cursor-pointer"
+                                  >
+                                    <RotateCcw className="h-3 w-3" />
+                                    <span>Restaurar</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmRestoreId(null);
+                                      setConfirmDeleteId(bkp.id);
+                                    }}
+                                    title="Eliminar copia"
+                                    className="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Encrypted Backup */}
               <div className="rounded-xl border border-slate-200 p-4">

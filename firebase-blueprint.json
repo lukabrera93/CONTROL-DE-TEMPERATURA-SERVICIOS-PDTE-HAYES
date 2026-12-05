@@ -1,0 +1,266 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Configuración privada del espacio de trabajo y plantillas de recordatorios del coordinador autenticado.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID del propietario autenticado.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Correo electrónico del propietario (PII restringida al propietario).",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nombre visible del propietario.",
+          "maxLength": 120
+        },
+        "regionTitle": {
+          "type": "string",
+          "description": "Título de la región sanitaria o institución.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "coordinatorName": {
+          "type": "string",
+          "description": "Nombre del coordinador que firma los informes.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "whatsappTemplate": {
+          "type": "string",
+          "description": "Plantilla editable para mensajes de WhatsApp.",
+          "maxLength": 1500
+        },
+        "emailSubjectTemplate": {
+          "type": "string",
+          "description": "Plantilla editable para el asunto de correo.",
+          "maxLength": 300
+        },
+        "emailBodyTemplate": {
+          "type": "string",
+          "description": "Plantilla editable para el cuerpo de correo.",
+          "maxLength": 2500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor al crear."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor en la última actualización."
+        }
+      },
+      "required": [
+        "uid",
+        "regionTitle",
+        "coordinatorName",
+        "whatsappTemplate",
+        "emailSubjectTemplate",
+        "emailBodyTemplate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceDoc": {
+      "title": "ServiceDoc",
+      "description": "Establecimiento de salud o servicio monitoreado dentro de un distrito.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario del espacio de trabajo.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nombre del servicio de salud.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "district": {
+          "type": "string",
+          "description": "Nombre del distrito al que pertenece.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "responsible": {
+          "type": "string",
+          "description": "Persona responsable del servicio.",
+          "maxLength": 120
+        },
+        "whatsapp": {
+          "type": "string",
+          "description": "Número de WhatsApp del responsable (PII restringida).",
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "description": "Correo electrónico del responsable (PII restringida).",
+          "maxLength": 160
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Indica si el servicio está activo en la planilla semanal."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Orden de visualización."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor al crear."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor al actualizar."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "district",
+        "responsible",
+        "whatsapp",
+        "email",
+        "active",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WeekDoc": {
+      "title": "WeekDoc",
+      "description": "Registro semanal de cumplimiento por lunes (YYYY-MM-DD) y sus lecturas por servicio.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario del espacio de trabajo.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weekKey": {
+          "type": "string",
+          "description": "Fecha del lunes en formato YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "clientUpdatedAt": {
+          "type": "string",
+          "description": "Marca ISO de actualización del registro semanal.",
+          "maxLength": 40
+        },
+        "records": {
+          "type": "object",
+          "description": "Mapa de registros semanales indexado por ID de servicio."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor al crear."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor al actualizar."
+        }
+      },
+      "required": [
+        "ownerId",
+        "weekKey",
+        "clientUpdatedAt",
+        "records",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BackupDoc": {
+      "title": "BackupDoc",
+      "description": "Copia de respaldo completa en la nube creada por el usuario para restauración.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario del espacio de trabajo.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Etiqueta descriptiva del respaldo.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "serviceCount": {
+          "type": "number",
+          "description": "Cantidad de servicios incluidos en la copia."
+        },
+        "weekCount": {
+          "type": "number",
+          "description": "Cantidad de semanas incluidas en la copia."
+        },
+        "snapshot": {
+          "type": "object",
+          "description": "Estructura nativa de copia de seguridad (metadatos, servicios, semanas y plantillas)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor al crear el respaldo."
+        }
+      },
+      "required": [
+        "ownerId",
+        "label",
+        "serviceCount",
+        "weekCount",
+        "snapshot",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserWorkspace"
+      },
+      "description": "Documento raíz del espacio de trabajo privado de cada usuario autenticado."
+    },
+    "/users/{userId}/services/{serviceId}": {
+      "schema": {
+        "$ref": "#/entities/ServiceDoc"
+      },
+      "description": "Catálogo de servicios de salud y datos de contacto del usuario."
+    },
+    "/users/{userId}/weeks/{weekKey}": {
+      "schema": {
+        "$ref": "#/entities/WeekDoc"
+      },
+      "description": "Planillas semanales de control de temperatura por cada lunes."
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": {
+        "$ref": "#/entities/BackupDoc"
+      },
+      "description": "Copias de respaldo en la nube para restauración rápida."
+    }
+  }
+}

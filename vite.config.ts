@@ -57,7 +57,7 @@ export default defineConfig(({command}) => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,webp,svg,woff,woff2}'],
           globIgnores: ['**/ControlTerm_App_Completa.html', '**/404.html', '**/assets/aistudio/**'],
           navigateFallbackDenylist: [/ControlTerm_App_Completa\.html$/],
           runtimeCaching: [
